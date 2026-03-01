@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Objkt Watcher - NFT Portfolio Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .gradient-bg { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); }
+        .card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); }
+        .card:hover { border-color: rgba(74, 222, 128, 0.3); }
+        .glow { box-shadow: 0 0 20px rgba(74, 222, 128, 0.2); }
+        .trending { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen text-white">
+    <!-- Header -->
+    <header class="border-b border-white/10 px-6 py-4">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <span class="text-3xl">🦴</span>
+                <h1 class="text-xl font-bold">Objkt Watcher</h1>
+            </div>
+            <div class="flex items-center gap-4">
+                <span id="xtz-price" class="text-gray-400">XTZ: $--</span>
+                <span id="stats" class="text-gray-400">-- users</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-6 py-8">
+        <!-- Wallet Input -->
+        <div class="mb-8">
+            <div class="flex gap-4 max-w-xl">
+                <input 
+                    type="text" 
+                    id="wallet-input" 
+                    placeholder="Enter wallet address or .tez domain"
+                    class="flex-1 px-4 py-3 bg-white/5 border border-white/20 rounded-lg focus:outline-none focus:border-green-400 transition"
+                >
+                <button 
+                    onclick="loadDashboard()" 
+                    class="px-6 py-3 bg-green-500 hover:bg-green-400 rounded-lg font-semibold transition"
+                >
+                    Load
+                </button>
+            </div>
+        </div>
+
+        <!-- Dashboard Grid -->
+        <div id="dashboard" class="hidden">
+            <!-- Top Stats -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                <div class="card rounded-xl p-6">
+                    <div class="text-gray-400 text-sm mb-1">Holdings</div>
+                    <div id="stat-holdings" class="text-3xl font-bold">--</div>
+                </div>
+                <div class="card rounded-xl p-6">
+                    <div class="text-gray-400 text-sm mb-1">Total Invested</div>
+                    <div id="stat-invested" class="text-3xl font-bold text-green-400">--</div>
+                </div>
+                <div class="card rounded-xl p-6">
+                    <div class="text-gray-400 text-sm mb-1">Floor Value</div>
+                    <div id="stat-floor" class="text-3xl font-bold text-blue-400">--</div>
+                </div>
+                <div class="card rounded-xl p-6">
+                    <div class="text-gray-400 text-sm mb-1">Unrealized P&L</div>
+                    <div id="stat-pnl" class="text-3xl font-bold">--</div>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <!-- Portfolio Breakdown -->
+                <div class="card rounded-xl p-6">
+                    <h3 class="text-lg font-semibold mb-4">📊 Portfolio Breakdown</h3>
+                    <div class="h-64">
+                        <canvas id="portfolio-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Volume Trends -->
+                <div class="card rounded-xl p-6">
+                    <h3 class="text-lg font-semibold mb-4">📈 7-Day Volume Trends</h3>
+                    <div class="h-64">
+                        <canvas id="trends-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Collections Table -->
+            <div class="card rounded-xl p-6 mb-8">
+                <h3 class="text-lg font-semibold mb-4">🔥 Your Collections</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead>
+                            <tr class="text-left text-gray-400 border-b border-white/10">
+                                <th class="pb-3">Collection</th>
+                                <th class="pb-3">Held</th>
+                                <th class="pb-3">24h Volume</th>
+                                <th class="pb-3">Floor</th>
+                                <th class="pb-3">7d Change</th>
+                                <th class="pb-3">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="collections-table">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Opportunities -->
+            <div class="card rounded-xl p-6">
+                <h3 class="text-lg font-semibold mb-4">💰 Top Profit Opportunities</h3>
+                <div id="opportunities" class="space-y-3">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loading" class="hidden text-center py-20">
+            <div class="animate-spin text-4xl mb-4">🦴</div>
+            <p class="text-gray-400">Loading dashboard...</p>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="text-center py-20">
+            <div class="text-6xl mb-4">🔍</div>
+            <h2 class="text-2xl font-bold mb-2">Enter your wallet to get started</h2>
+            <p class="text-gray-400">View your NFT portfolio, track trends, and find profit opportunities</p>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-white/10 px-6 py-6 mt-auto">
+        <div class="max-w-7xl mx-auto text-center text-gray-500 text-sm">
+            <p>Objkt Watcher • Tezos NFT Portfolio Tracker</p>
+            <p class="mt-1">Join us on Telegram: <a href="https://t.me/objktwatcher_bot" class="text-green-400 hover:underline">@objktwatcher_bot</a></p>
+        </div>
+    </footer>
+
+    <script>
+        const API_BASE = window.location.origin;
+        let portfolioChart = null;
+        let trendsChart = null;
+        let currentWallet = null;
+
+        // Load global stats on page load
+        async function loadStats() {
+            try {
+                const res = await fetch(`${API_BASE}/api/stats`);
+                const data = await res.json();
+                document.getElementById('xtz-price').textContent = `XTZ: $${data.xtz_price?.toFixed(4) || '--'}`;
+                document.getElementById('stats').textContent = `${data.users} users • ${data.holdings_tracked.toLocaleString()} NFTs tracked`;
+            } catch (e) {
+                console.error('Failed to load stats:', e);
+            }
+        }
+
+        // Main dashboard loader
+        async function loadDashboard() {
+            const wallet = document.getElementById('wallet-input').value.trim();
+            if (!wallet) return;
+
+            currentWallet = wallet;
+            document.getElementById('empty-state').classList.add('hidden');
+            document.getElementById('dashboard').classList.add('hidden');
+            document.getElementById('loading').classList.remove('hidden');
+
+            try {
+                // Load portfolio
+                const portfolio = await fetch(`${API_BASE}/api/portfolio/${wallet}`).then(r => r.json());
+                
+                // Update stats
+                document.getElementById('stat-holdings').textContent = portfolio.total_holdings.toLocaleString();
+                document.getElementById('stat-invested').textContent = `${portfolio.total_cost_xtz.toFixed(1)} ꜩ`;
+                document.getElementById('stat-floor').textContent = `${portfolio.total_floor_value_xtz.toFixed(1)} ꜩ`;
+                
+                const pnl = portfolio.unrealized_pnl_xtz;
+                const pnlEl = document.getElementById('stat-pnl');
+                if (pnl !== null) {
+                    pnlEl.textContent = `${pnl >= 0 ? '+' : ''}${pnl.toFixed(1)} ꜩ`;
+                    pnlEl.className = `text-3xl font-bold ${pnl >= 0 ? 'text-green-400' : 'text-red-400'}`;
+                } else {
+                    pnlEl.textContent = '--';
+                }
+
+                // Portfolio chart
+                renderPortfolioChart(portfolio.collections);
+
+                // Load trends
+                const trends = await fetch(`${API_BASE}/api/trends/${wallet}`).then(r => r.json());
+                renderTrendsChart(trends.trends);
+                renderCollectionsTable(trends.trends);
+
+                // Load opportunities
+                const opps = await fetch(`${API_BASE}/api/opportunities/${wallet}`).then(r => r.json());
+                renderOpportunities(opps.opportunities);
+
+                // Show dashboard
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('dashboard').classList.remove('hidden');
+
+            } catch (e) {
+                console.error('Failed to load dashboard:', e);
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('empty-state').classList.remove('hidden');
+                alert('Failed to load dashboard. Check wallet address.');
+            }
+        }
+
+        function renderPortfolioChart(collections) {
+            const ctx = document.getElementById('portfolio-chart').getContext('2d');
+            
+            if (portfolioChart) portfolioChart.destroy();
+            
+            portfolioChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: collections.map(c => c.name.slice(0, 20)),
+                    datasets: [{
+                        data: collections.map(c => c.count),
+                        backgroundColor: [
+                            '#4ade80', '#f472b6', '#60a5fa', '#fbbf24', '#a78bfa',
+                            '#34d399', '#fb7185', '#38bdf8', '#facc15', '#c084fc'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: { color: '#9ca3af', font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderTrendsChart(trends) {
+            const ctx = document.getElementById('trends-chart').getContext('2d');
+            
+            if (trendsChart) trendsChart.destroy();
+            
+            // Use first collection's volume history
+            const trend = trends[0];
+            if (!trend?.volume_history) return;
+            
+            trendsChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: trend.volume_history.map(v => v.date.slice(5)),
+                    datasets: [{
+                        label: `${trend.name} Volume (XTZ)`,
+                        data: trend.volume_history.map(v => v.volume),
+                        backgroundColor: '#4ade80',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: { 
+                            grid: { color: 'rgba(255,255,255,0.1)' },
+                            ticks: { color: '#9ca3af' }
+                        },
+                        y: { 
+                            grid: { color: 'rgba(255,255,255,0.1)' },
+                            ticks: { color: '#9ca3af' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderCollectionsTable(trends) {
+            const tbody = document.getElementById('collections-table');
+            tbody.innerHTML = trends.map(t => `
+                <tr class="border-b border-white/5 hover:bg-white/5">
+                    <td class="py-3">
+                        <div class="font-medium">${t.name}</div>
+                        <div class="text-sm text-gray-500">${t.creator || 'Unknown'}</div>
+                    </td>
+                    <td class="py-3">${t.held_count}</td>
+                    <td class="py-3">${t.vol_24h.toFixed(1)} ꜩ</td>
+                    <td class="py-3">${t.floor_xtz.toFixed(2)} ꜩ</td>
+                    <td class="py-3 ${t.vol_change_pct >= 0 ? 'text-green-400' : 'text-red-400'}">
+                        ${t.vol_change_pct >= 0 ? '+' : ''}${t.vol_change_pct.toFixed(0)}%
+                    </td>
+                    <td class="py-3">
+                        ${t.is_trending ? '<span class="trending text-orange-400">🔥 Trending</span>' : '<span class="text-gray-500">Normal</span>'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderOpportunities(opportunities) {
+            const container = document.getElementById('opportunities');
+            
+            if (!opportunities.length) {
+                container.innerHTML = '<p class="text-gray-500">No profit opportunities found with current offers.</p>';
+                return;
+            }
+            
+            container.innerHTML = opportunities.slice(0, 5).map(o => `
+                <div class="flex items-center justify-between p-4 bg-white/5 rounded-lg hover:bg-white/10 transition">
+                    <div>
+                        <div class="font-medium">${o.name || 'Unknown'}</div>
+                        <div class="text-sm text-gray-400">Cost: ${o.cost_xtz.toFixed(2)} ꜩ → Offer: ${o.best_offer_xtz.toFixed(2)} ꜩ</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xl font-bold ${o.pnl_pct >= 100 ? 'text-orange-400' : 'text-green-400'}">
+                            +${o.pnl_pct.toFixed(0)}%
+                        </div>
+                        <div class="text-sm text-gray-400">+${o.pnl_xtz.toFixed(2)} ꜩ</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Handle Enter key
+        document.getElementById('wallet-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') loadDashboard();
+        });
+
+        // Load stats on page load
+        loadStats();
+    </script>
+</body>
+</html>
